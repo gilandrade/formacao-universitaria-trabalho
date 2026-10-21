@@ -34,9 +34,11 @@ O questionário tem dois usos: (1) descrever a amostra de estudantes trabalhador
 
 Casos em que dependência e motivo divergem são marcados `revisar`.
 
+**Duplicadas:** se o mesmo e-mail aparece em mais de uma resposta, fica só a mais recente (a anterior é descartada). Respostas sem e-mail não podem ser cruzadas.
+
 **Elegibilidade para entrevista:** exerce atividade remunerada · até 25 anos · turno noturno **ou vespertino** · 3º ao 8º semestre · aceitou a entrevista e informou e-mail.
 
-O projeto previa apenas o noturno; com esse recorte o grupo `outros` teria 4 candidatos (mínimo: 5). O grupo decidiu incluir o vespertino (`outros` = 7). A tabela de sensibilidade em `03_selecao_entrevistados` mostra o efeito de cada critério.
+O projeto previa apenas o noturno; com esse recorte o grupo `outros` teria 4 candidatos (mínimo: 5). O grupo decidiu incluir o vespertino (`outros` = 6). A tabela de sensibilidade em `03_selecao_entrevistados` mostra o efeito de cada critério.
 
 **Seleção:** dentro de cada grupo, escolha por variação máxima de tipo de vínculo e de motivo para trabalhar (com peso menor para o semestre), preferindo casos sem `revisar`. Pesos em `PESOS_SELECAO`. Os 5 primeiros são titulares; os demais, reservas na ordem de contato.
 

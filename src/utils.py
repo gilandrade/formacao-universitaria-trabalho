@@ -170,6 +170,13 @@ def carregar_respostas(caminho=ARQ_RESPOSTAS):
     df = df.apply(lambda s: s.str.strip())
     df["data_hora"] = pd.to_datetime(df["data_hora"], format="%d/%m/%Y %H:%M:%S")
     df = df.sort_values("data_hora").reset_index(drop=True)
+
+    # mesma pessoa respondendo mais de uma vez (mesmo e-mail): fica só a resposta mais recente
+    email = df["email"].str.lower()
+    repetida = email.ne("") & email.duplicated(keep="last")
+    df = df[~repetida].reset_index(drop=True)
+    df.attrs["respostas_duplicadas_removidas"] = int(repetida.sum())
+
     df.insert(0, "id_resp", [f"R{i:03d}" for i in range(1, len(df) + 1)])
     return df
 
