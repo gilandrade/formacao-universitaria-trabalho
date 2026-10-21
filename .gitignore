@@ -1,0 +1,8 @@
+# Dados brutos e saídas: contêm e-mails e telefones dos respondentes
+Dados/
+
+# Ambiente
+venv/
+.venv/
+__pycache__/
+.ipynb_checkpoints/
