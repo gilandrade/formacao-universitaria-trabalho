@@ -17,7 +17,7 @@ DIR_SAIDA = RAIZ / "Dados" / "saida"
 
 IDADE_MAX = 25
 SEMESTRE_MIN, SEMESTRE_MAX = 3, 8
-TURNOS_ELEGIVEIS = ("Noturno", "Vespertino")  # vespertino incluído por decisão do grupo
+TURNOS_ELEGIVEIS = ("Noturno",)  # critério original do projeto; vespertino foi testado como alternativa (ver sensibilidade)
 MIN_POR_GRUPO = 5
 
 # Pesos da distância entre candidatos (Gower ponderada) usada na seleção.
@@ -281,12 +281,12 @@ def funil(df):
 def sensibilidade(df):
     """Tamanho dos grupos elegíveis sob variações dos critérios."""
     cenarios = {
-        "Estrito (projeto original: só noturno)": dict(turnos=("Noturno",)),
-        "Adotado (noturno + vespertino)": dict(),
-        "Estrito + 2º semestre": dict(turnos=("Noturno",), semestre_min=2),
-        "Estrito + acima do 8º semestre": dict(turnos=("Noturno",), semestre_max=9),
-        "Estrito + até 27 anos": dict(turnos=("Noturno",), idade_max=27),
-        "Todos os relaxamentos": dict(semestre_min=2, semestre_max=9, idade_max=27),
+        "Adotado (projeto original: só noturno)": dict(),
+        "Adotado + vespertino": dict(turnos=("Noturno", "Vespertino")),
+        "Adotado + 2º semestre": dict(semestre_min=2),
+        "Adotado + acima do 8º semestre": dict(semestre_max=9),
+        "Adotado + até 27 anos": dict(idade_max=27),
+        "Todos os relaxamentos": dict(turnos=("Noturno", "Vespertino"), semestre_min=2, semestre_max=9, idade_max=27),
     }
     linhas = []
     for nome, kw in cenarios.items():
@@ -302,8 +302,8 @@ def sensibilidade(df):
 
 
 def resumo_sensibilidade(df):
-    """Candidatos em `outros` sob três cenários: só noturno, noturno + vespertino
-    (adotado) e só noturno + 2º semestre. Alimenta os textos dos notebooks."""
+    """Candidatos em `outros` sob três cenários: critérios adotados (só noturno),
+    adotados + vespertino e adotados + 2º semestre. Alimenta os textos dos notebooks."""
     s = sensibilidade(df)
     return int(s.iloc[0]["outros"]), int(s.iloc[1]["outros"]), int(s.iloc[2]["outros"])
 

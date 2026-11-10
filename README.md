@@ -36,9 +36,9 @@ Casos em que dependência e motivo divergem são marcados `revisar`.
 
 **Duplicadas:** se o mesmo e-mail aparece em mais de uma resposta, fica só a mais recente (a anterior é descartada). Respostas sem e-mail não podem ser cruzadas.
 
-**Elegibilidade para entrevista:** exerce atividade remunerada · até 25 anos · turno noturno **ou vespertino** · 3º ao 8º semestre · aceitou a entrevista e informou e-mail.
+**Elegibilidade para entrevista:** exerce atividade remunerada · até 25 anos · turno noturno · 3º ao 8º semestre · aceitou a entrevista e informou e-mail.
 
-O projeto previa apenas o noturno. O grupo decidiu incluir o vespertino para ter margem de reservas no grupo `outros`. A tabela de sensibilidade em `03_selecao_entrevistados` mostra o efeito de cada critério sobre o tamanho dos grupos (os números mudam a cada atualização das respostas).
+O recorte segue o projeto (só noturno); o vespertino foi testado como alternativa, mas não é usado. A tabela de sensibilidade em `03_selecao_entrevistados` mostra o efeito de cada critério sobre o tamanho dos grupos (os números mudam a cada atualização das respostas).
 
 **Seleção:** dentro de cada grupo, as ordens 1 e 2 são o par mais diferente entre si (distância de Gower ponderada sobre vínculo, motivo, área, dependência, turno, semestre, idade e deslocamentos); as seguintes entram por *farthest-first* (maior distância ao mais próximo dos já escolhidos), preferindo casos sem `revisar`. Pesos em `PESOS_DISTANCIA`. Os 5 primeiros são titulares; os demais, reservas na ordem de contato.
 
