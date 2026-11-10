@@ -40,7 +40,7 @@ Casos em que dependência e motivo divergem são marcados `revisar`.
 
 O projeto previa apenas o noturno. O grupo decidiu incluir o vespertino para ter margem de reservas no grupo `outros`. A tabela de sensibilidade em `03_selecao_entrevistados` mostra o efeito de cada critério sobre o tamanho dos grupos (os números mudam a cada atualização das respostas).
 
-**Seleção:** dentro de cada grupo, escolha por variação máxima de tipo de vínculo e de motivo para trabalhar (com peso menor para o semestre), preferindo casos sem `revisar`. Pesos em `PESOS_SELECAO`. Os 5 primeiros são titulares; os demais, reservas na ordem de contato.
+**Seleção:** dentro de cada grupo, as ordens 1 e 2 são o par mais diferente entre si (distância de Gower ponderada sobre vínculo, motivo, área, dependência, turno, semestre, idade e deslocamentos); as seguintes entram por *farthest-first* (maior distância ao mais próximo dos já escolhidos), preferindo casos sem `revisar`. Pesos em `PESOS_DISTANCIA`. Os 5 primeiros são titulares; os demais, reservas na ordem de contato.
 
 Os critérios são constantes no topo de `src/utils.py` (`IDADE_MAX`, `TURNOS_ELEGIVEIS`, `SEMESTRE_MIN`, `SEMESTRE_MAX`, `MIN_POR_GRUPO`).
 

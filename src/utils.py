@@ -4,6 +4,7 @@ questionário de triagem (Estudantes trabalhadores - Ciências Sociais FFLCH-USP
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 
 # ==== Caminhos ===============================================================
@@ -19,14 +20,20 @@ SEMESTRE_MIN, SEMESTRE_MAX = 3, 8
 TURNOS_ELEGIVEIS = ("Noturno", "Vespertino")  # vespertino incluído por decisão do grupo
 MIN_POR_GRUPO = 5
 
-# Pesos da seleção por variação máxima (soma por candidato a cada passo).
-# O turno já é critério de elegibilidade, então fica com peso 0 (só desempate por id).
-PESOS_SELECAO = {
-    "sem_revisar": 4,   # classificação inequívoca do grupo
-    "vinculo_novo": 2,  # tipo de vínculo ainda não representado no grupo
-    "motivo_novo": 3,   # motivo para trabalhar ainda não representado no grupo
-    "semestre_novo": 1,
-    "turno_noturno": 0,
+# Pesos da distância entre candidatos (Gower ponderada) usada na seleção.
+# Categóricos: 0 se iguais, 1 se diferentes. Ordinais: diferença normalizada em 0-1.
+# Vínculo, motivo e área pesam mais: são o que mais muda a experiência de conciliar
+# trabalho e curso. O grupo (sustento/outros) já é definido por dependência e motivo.
+PESOS_DISTANCIA = {
+    "vinculo_cat": 3,
+    "motivo_cat": 3,
+    "area_cat": 3,
+    "dependencia_cat": 1,
+    "turno": 1,
+    "semestre_num": 1,
+    "idade_num": 1,
+    "desloc_trabalho": 1,
+    "desloc_univ": 1,
 }
 
 # ==== População de referência (Anuário USP 2025, Tab. 2.01, matriculados 2º sem.) ====
@@ -345,36 +352,70 @@ def representatividade(df):
 
 # ==== Seleção por variação máxima ===============================================
 
-def selecionar(df, n_titulares=MIN_POR_GRUPO, pesos=PESOS_SELECAO):
-    """Escolha gulosa dentro de cada grupo: a cada passo entra o candidato que
-    mais acrescenta variedade de vínculo e de motivo para trabalhar (e, com
-    menos peso, de semestre). Casos `revisar` (grupo ambíguo) só entram se não
-    houver alternativa. Pesos em `PESOS_SELECAO`.
-    Os primeiros `n_titulares` são titulares; os demais, reservas na ordem."""
+def _distancia_gower(sub, pesos=PESOS_DISTANCIA):
+    """Matriz de distância (0-1) entre os candidatos de `sub`, média ponderada por
+    atributo. Deslocamento 'não realizo diariamente' é categoria própria."""
+    n = len(sub)
+    total = np.zeros((n, n))
+    for col, peso in pesos.items():
+        v = sub[col].to_numpy()
+        if col in ("vinculo_cat", "motivo_cat", "area_cat", "turno"):
+            d = (v[:, None] != v[None, :]).astype(float)
+        else:
+            if col == "dependencia_cat":
+                num = np.array([DEPENDENCIA_ORDEM.index(x) for x in v], dtype=float)
+                sem_valor = np.zeros(n, dtype=bool)
+            elif col.startswith("desloc"):
+                idx = np.array([DESLOC_ORDEM.index(x) for x in v], dtype=float)
+                sem_valor = idx == DESLOC_ORDEM.index(DESLOC_ORDEM[-1])
+                num = np.where(sem_valor, 0, idx)
+            else:
+                num = v.astype(float)
+                sem_valor = np.zeros(n, dtype=bool)
+            amplitude = np.ptp(num[~sem_valor]) if (~sem_valor).any() else 0
+            d = np.abs(num[:, None] - num[None, :]) / (amplitude or 1)
+            d = np.where(sem_valor[:, None] | sem_valor[None, :],
+                         (sem_valor[:, None] != sem_valor[None, :]).astype(float), d)
+        total += peso * d
+    return total / sum(pesos.values())
+
+
+def selecionar(df, n_titulares=MIN_POR_GRUPO, pesos=PESOS_DISTANCIA):
+    """Seleção por diferença máxima dentro de cada grupo.
+
+    Ordens 1 e 2: o par mais distante entre si (distância de Gower ponderada,
+    `PESOS_DISTANCIA`), para que as duas primeiras entrevistas já contrastem.
+    Demais ordens: farthest-first (entra o candidato cuja menor distância aos já
+    escolhidos é a maior). Casos `revisar` (grupo ambíguo) só entram quando não
+    houver alternativa. Os primeiros `n_titulares` são titulares; os demais,
+    reservas na ordem."""
     el = df[df["elegivel"]].copy()
     partes = []
     for grupo, sub in el.groupby("grupo"):
-        restantes = sub.sort_values("id_resp")
-        vinculos, motivos, semestres, ordem = set(), set(), set(), []
-        while len(restantes):
-            pontos = (
-                pesos["sem_revisar"] * ~restantes["revisar"].astype(bool)
-                + pesos["vinculo_novo"] * ~restantes["vinculo_cat"].isin(vinculos)
-                + pesos["motivo_novo"] * ~restantes["motivo_cat"].isin(motivos)
-                + pesos["semestre_novo"] * ~restantes["semestre_num"].isin(semestres)
-                + pesos["turno_noturno"] * restantes["turno"].eq("Noturno")
-            )
-            escolhido = pontos.idxmax()  # empate -> menor id_resp
-            linha = restantes.loc[escolhido]
-            vinculos.add(linha["vinculo_cat"])
-            motivos.add(linha["motivo_cat"])
-            semestres.add(linha["semestre_num"])
-            ordem.append(escolhido)
-            restantes = restantes.drop(escolhido)
-        sel = sub.loc[ordem].copy()
-        sel["ordem"] = range(1, len(sel) + 1)
-        sel["status"] = ["titular" if i <= n_titulares else "reserva" for i in sel["ordem"]]
-        partes.append(sel)
+        sub = sub.sort_values("id_resp")
+        dist = _distancia_gower(sub, pesos)
+        revisar = sub["revisar"].astype(bool).to_numpy()
+        n = len(sub)
+
+        # par inicial: só sem `revisar`, se houver pelo menos 2 assim
+        pool = np.flatnonzero(~revisar) if (~revisar).sum() >= 2 else np.arange(n)
+        if len(pool) >= 2:
+            bloco = dist[np.ix_(pool, pool)]
+            i, j = np.unravel_index(np.argmax(np.triu(bloco, 1)), bloco.shape)  # empate -> menor id
+            ordem = [pool[i], pool[j]]
+        else:
+            ordem = list(range(min(n, 2)))
+
+        while len(ordem) < n:
+            resto = [k for k in range(n) if k not in ordem]
+            # sem `revisar` primeiro; depois a maior menor-distância aos escolhidos
+            melhor = max(resto, key=lambda k: (not revisar[k], dist[k, ordem].min(), -k))
+            ordem.append(melhor)
+
+        res = sub.iloc[ordem].copy()
+        res["ordem"] = range(1, n + 1)
+        res["status"] = ["titular" if o <= n_titulares else "reserva" for o in res["ordem"]]
+        partes.append(res)
     return pd.concat(partes)
 
 
