@@ -294,6 +294,21 @@ def sensibilidade(df):
     return pd.DataFrame(linhas)
 
 
+def resumo_sensibilidade(df):
+    """Candidatos em `outros` sob três cenários: só noturno, noturno + vespertino
+    (adotado) e só noturno + 2º semestre. Alimenta os textos dos notebooks."""
+    s = sensibilidade(df)
+    return int(s.iloc[0]["outros"]), int(s.iloc[1]["outros"]), int(s.iloc[2]["outros"])
+
+
+def situacao_minimo(n, minimo=MIN_POR_GRUPO):
+    if n < minimo:
+        return f"abaixo do mínimo de {minimo} previsto no projeto"
+    if n == minimo:
+        return f"exatamente o mínimo de {minimo} previsto no projeto, sem nenhum reserva para recusas"
+    return f"acima do mínimo de {minimo} previsto no projeto"
+
+
 # ==== Representatividade frente ao Anuário ======================================
 
 def representatividade(df):
