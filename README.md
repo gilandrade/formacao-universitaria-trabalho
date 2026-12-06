@@ -16,12 +16,15 @@ O questionário tem dois usos: (1) descrever a amostra de estudantes trabalhador
 │   └── saida/            base limpa, listas de selecionados e saida/topicos/
 ├── src/utils.py          leitura, limpeza, classificação, critérios e seleção
 ├── src/topicos.py        transcrições: segmentação, pré-processamento, LDA e prevalência
+├── src/conceitos.py      dicionário de conceitos: marcação e medidas por segmento
+├── dicionarios/          listas de conceitos (conceitos_teste.csv: lista-teste)
 ├── notebooks/
 │   ├── 01_limpeza.ipynb
 │   ├── 02_descritivas.ipynb
 │   ├── 03_selecao_entrevistados.ipynb
 │   ├── 04_relatorio.ipynb   gera docs/index.html
-│   └── 05_topicos.ipynb     modelagem de tópicos das entrevistas
+│   ├── 05_topicos.ipynb     modelagem de tópicos das entrevistas
+│   └── 06_conceitos.ipynb   dicionário de conceitos (roda depois do 05)
 └── docs/index.html
 ```
 
@@ -132,6 +135,38 @@ jupyter nbconvert --to notebook --execute --inplace notebooks/05_topicos.ipynb
   - livro de códigos.
 - Laperrière (2008), "A teorização enraizada": incidentes com vários conceitos, comparação contínua, saturação.
 - Torres-Freire (2021), "Tecnologia, dados e novas possibilidades para a pesquisa social": dados produzidos x encontrados, transparência dos modelos, anonimização.
+
+## Dicionário de conceitos das entrevistas
+
+`06_conceitos.ipynb` complementa o LDA pelo caminho inverso. O grupo define os conceitos do projeto e as palavras que indicam cada um, e o notebook marca em quais segmentos cada conceito aparece. O LDA é indutivo (o algoritmo agrupa as palavras); o dicionário é dedutivo (procura o que o projeto espera). É o passo de confirmação de Nelson (2020) e equivale a uma lista de códigos prévia (M. Campos, 2024).
+
+**Lista.** `dicionarios/conceitos_teste.csv` é uma lista-teste com 10 conceitos tirados do projeto de pesquisa: trabalho, sustento, tempo e rotina, cansaço, sociabilidade, pertencimento, atividades extracurriculares, estudo e desempenho, formação e futuro, realização.
+
+- **Formato:** uma linha por conceito, com as colunas `conceito,rotulo,definicao,fonte_no_projeto,termos`. Os `termos` são palavras únicas na forma de dicionário (infinitivo, singular), separadas por espaço.
+- **Como casa:** uma palavra do texto conta se a forma escrita ou o lema for igual ao termo ("amigas" conta como "amiga", "estudei" como "estudar").
+- **Para usar a lista do grupo:** copie para `dicionarios/conceitos.csv`, edite e troque `ARQ_DICIONARIO` em `src/conceitos.py`.
+
+**Resultados:**
+
+- termos encontrados por conceito, para achar palavras ambíguas;
+- % dos segmentos que mencionam cada conceito e ocorrências por mil palavras;
+- relato principal x aprofundamento, sustento x outros, por entrevista;
+- cruzamento conceito x tópico do LDA, que ajuda a nomear os tópicos.
+
+Saídas em `Dados/saida/conceitos/`. Os trechos marcados, que contêm falas, só existem lá.
+
+**Ordem:** o 06 lê os segmentos exportados pelo 05 (`Dados/saida/topicos/segmentos_topicos.csv`), então rode o 05 primeiro.
+
+```bash
+jupyter nbconvert --to notebook --execute --inplace notebooks/05_topicos.ipynb
+jupyter nbconvert --to notebook --execute --inplace notebooks/06_conceitos.ipynb
+```
+
+**Limitações:**
+
+- Mede de que se fala, não o que se diz: falar de "dinheiro" não diz se a pessoa precisa dele.
+- Não entende negação nem ironia.
+- O resultado depende das palavras escolhidas. Compare cada conceito entre entrevistas, fases e grupos, não um conceito com outro.
 
 ## Privacidade
 
