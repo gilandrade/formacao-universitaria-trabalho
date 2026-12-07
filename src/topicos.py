@@ -289,6 +289,29 @@ def anonimizar(texto, termos):
     return texto
 
 
+def pseudonimizar_entrevistas(seg, arq_entrevistas=ARQ_ENTREVISTAS):
+    """Troca `id_entrevista` (que contém o código id_resp, ex. 'R069 - outros')
+    por 'E1 (outros)', 'E2 (outros)'..., na ordem de `entrevistas.csv`. Use antes
+    de montar tabelas e gráficos publicados. Devolve (seg, mapa original -> pseudônimo)."""
+    ordem = pd.read_csv(arq_entrevistas, dtype=str, keep_default_na=False)["id_entrevista"].tolist()
+    ordem += [e for e in dict.fromkeys(seg["id_entrevista"]) if e not in ordem]
+    grupo = seg.groupby("id_entrevista")["grupo"].first()
+    presentes = [e for e in ordem if e in grupo.index]
+    mapa = {e: f"E{i} ({grupo[e]})" for i, e in enumerate(presentes, 1)}
+    return seg.assign(id_entrevista=seg["id_entrevista"].map(mapa)), mapa
+
+
+def termos_sensiveis_entrevistas(arq_entrevistas=ARQ_ENTREVISTAS):
+    """Termos que nunca podem aparecer numa página publicada: ids originais das
+    entrevistas, nomes dos entrevistados (e cada parte do nome) e os termos
+    identificadores. Para `verificar_sem_dados_pessoais(termos_extras=...)`."""
+    meta = pd.read_csv(arq_entrevistas, dtype=str, keep_default_na=False)
+    termos = set(meta["id_entrevista"]) | set(ler_termos_identificadores())
+    for nome in meta.get("entrevistado", pd.Series(dtype=str)):
+        termos |= {nome, *(p for p in nome.split() if len(p) > 3)}
+    return sorted(t for t in termos if t.strip())
+
+
 # ==== Pré-processamento e matriz ===============================================
 
 def lematizar(textos, termos_identificadores=(), classes=CLASSES_GRAMATICAIS):

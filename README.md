@@ -4,7 +4,10 @@ Análise do questionário de triagem do projeto *Trabalho remunerado, vida cotid
 
 O questionário tem dois usos: (1) descrever a amostra de estudantes trabalhadores e (2) selecionar no mínimo 5 entrevistados por grupo — quem trabalha **para se sustentar** e quem trabalha **por outros motivos** — para as entrevistas narrativas biográficas.
 
-**Relatório:** `docs/index.html` (achados, critérios, funil de seleção e representatividade; sem dados pessoais). Publicado no GitHub Pages protegido por senha.
+**Páginas** (GitHub Pages, protegidas por senha, sem dados pessoais):
+
+- `docs/index.html`: relatório do questionário (achados, critérios, funil de seleção e representatividade);
+- `docs/topicos/index.html`: tópicos (LDA) e dicionário de conceitos das entrevistas, com as entrevistas pseudonimizadas.
 
 ## Estrutura
 
@@ -24,8 +27,11 @@ O questionário tem dois usos: (1) descrever a amostra de estudantes trabalhador
 │   ├── 03_selecao_entrevistados.ipynb
 │   ├── 04_relatorio.ipynb   gera docs/index.html
 │   ├── 05_topicos.ipynb     modelagem de tópicos das entrevistas
-│   └── 06_conceitos.ipynb   dicionário de conceitos (roda depois do 05)
-└── docs/index.html
+│   ├── 06_conceitos.ipynb   dicionário de conceitos (roda depois do 05)
+│   └── 07_relatorio_topicos.ipynb   gera docs/topicos/index.html (roda depois do 05)
+└── docs/
+    ├── index.html        relatório do questionário
+    └── topicos/index.html  tópicos e conceitos das entrevistas
 ```
 
 ## Critérios
@@ -192,3 +198,18 @@ Ao rodar `04_relatorio.ipynb` (salve o notebook antes):
 `.staticrypt.json` guarda apenas o sal (não é segredo) e é versionado, para o "lembrar neste navegador" continuar valendo entre atualizações.
 
 Para ativar: Settings → Pages → Branch `main`, pasta `/docs`.
+
+### Página de tópicos e conceitos
+
+`07_relatorio_topicos.ipynb` gera `docs/topicos/index.html` (endereço `.../topicos/`) pelo mesmo caminho: HTML aberto em `Dados/saida/aberto/topicos/`, verificação e só a versão cifrada em `docs/topicos/`. Ele lê as saídas do 05 e refaz o dicionário de conceitos, então rode o 05 antes:
+
+```bash
+jupyter nbconvert --to notebook --execute --inplace notebooks/05_topicos.ipynb
+jupyter nbconvert --to notebook --execute --inplace notebooks/07_relatorio_topicos.ipynb
+```
+
+- **Pseudônimos:** o `id_entrevista` contém o código do respondente, então as entrevistas viram `E1 (outros)`, `E2 (sustento)`… na ordem de `entrevistas.csv`, antes de montar tabelas e gráficos (a verificação não lê o texto dentro das imagens).
+- **Verificação extra:** além de e-mails, telefones e códigos `R001…`, a página não pode conter os ids originais, os nomes dos entrevistados nem os termos de `termos_identificadores.txt`.
+- **Sem falas:** a coluna `texto` sai logo depois da marcação dos conceitos.
+
+**Índice e navegação.** As duas páginas ganham um índice das seções (fixo à esquerda em telas largas) e uma barra com links entre elas (`inserir_indice()` em `src/utils.py`). Com a mesma senha e o mesmo sal, "lembrar neste navegador" vale para as duas.

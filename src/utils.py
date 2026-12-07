@@ -462,13 +462,15 @@ def barras_por_grupo(tab, titulo, ax=None, series=("sustento", "outros"), cores=
 
 # ==== Trava de privacidade para o que é publicado ===============================
 
-def verificar_sem_dados_pessoais(caminho_html, caminho_csv=ARQ_RESPOSTAS):
+def verificar_sem_dados_pessoais(caminho_html, caminho_csv=ARQ_RESPOSTAS, termos_extras=()):
     """Falha (e apaga o arquivo) se o HTML contiver qualquer dado pessoal.
 
     Procura: (1) e-mails, telefones e identificadores de e-mail (que costumam
     conter o nome) exatamente como aparecem no CSV de respostas; (2) padrões
     genéricos de e-mail e de telefone brasileiro; (3) os códigos id_resp (R001…),
-    que permitiriam cruzar a página com as listas de contato."""
+    que permitiriam cruzar a página com as listas de contato; (4) `termos_extras`
+    (nomes de entrevistados, termos identificadores), como palavra inteira e sem
+    diferenciar maiúsculas. A mensagem de erro dá só a categoria, nunca o termo."""
     import re
 
     caminho_html = Path(caminho_html)
@@ -493,6 +495,11 @@ def verificar_sem_dados_pessoais(caminho_html, caminho_csv=ARQ_RESPOSTAS):
         achados.append("padrão de telefone")
     if re.search(r"\bR\d{3}\b", html):
         achados.append("código id_resp")
+    texto_visivel = re.sub(r"<[^>]+>", " ", html)
+    for termo in termos_extras:
+        termo = str(termo).strip()
+        if len(termo) >= 3 and re.search(rf"(?<!\w){re.escape(termo)}(?!\w)", texto_visivel, re.IGNORECASE):
+            achados.append("nome de entrevistado ou termo identificador")
 
     if achados:
         caminho_html.unlink()
@@ -525,16 +532,115 @@ def ler_senha_pages():
     return senha
 
 
-def publicar_relatorio(html_aberto=DIR_HTML_ABERTO / "index.html", destino=DIR_PAGES):
-    """Verifica dados pessoais no HTML aberto e grava em `destino` apenas a versão
-    cifrada (StatiCrypt, AES-256). O HTML aberto nunca é copiado para `destino`."""
+def _slug(texto):
+    import re
+    import unicodedata
+
+    ascii_ = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_.lower()).strip("-") or "secao"
+
+
+CSS_INDICE = """
+#barra-paginas { position: sticky; top: 0; z-index: 20; display: flex; gap: 4px; flex-wrap: wrap;
+  padding: 8px 16px; background: #fcfcfb; border-bottom: 1px solid #e1e0d9; font: 14px system-ui, sans-serif; }
+#barra-paginas a { padding: 4px 10px; border-radius: 6px; color: #52514e; text-decoration: none; }
+#barra-paginas a:hover { background: #e1e0d9; color: #0b0b0b; }
+#barra-paginas a.atual { background: #2a78d6; color: #ffffff; }
+#indice { font: 14px/1.4 system-ui, sans-serif; color: #52514e; padding: 12px 16px; margin: 12px auto;
+  max-width: 1100px; border: 1px solid #e1e0d9; border-radius: 8px; background: #fcfcfb; }
+#indice strong { display: block; margin-bottom: 6px; color: #0b0b0b; }
+#indice ol { list-style: none; margin: 0; padding: 0; }
+#indice ol ol { padding-left: 14px; font-size: 13px; }
+#indice li { margin: 3px 0; }
+#indice a { color: #52514e; text-decoration: none; }
+#indice a:hover { color: #2a78d6; text-decoration: underline; }
+h2[id], h3[id] { scroll-margin-top: 56px; }
+@media (min-width: 1280px) {
+  #indice { position: fixed; top: 56px; left: 16px; width: 250px; max-height: calc(100vh - 80px);
+    overflow-y: auto; margin: 0; z-index: 10; }
+  body > main { padding-left: 290px !important; }
+}
+"""
+
+
+def inserir_indice(caminho_html, links=()):
+    """Acrescenta ao HTML do nbconvert uma barra com links entre as páginas e um
+    índice dos títulos h2/h3 (fixo à esquerda em telas largas, no topo em telas
+    estreitas). `links`: pares (texto, href); o par com href "./" é a página atual.
+    Os títulos ganham ids ASCII estáveis; o ¶ das âncoras do nbconvert sai."""
+    from bs4 import BeautifulSoup
+
+    caminho_html = Path(caminho_html)
+    sopa = BeautifulSoup(caminho_html.read_text(encoding="utf-8"), "html.parser")
+    for ancora in sopa.select("a.anchor-link"):
+        ancora.decompose()
+
+    titulos, usados = [], set()
+    for h in sopa.find_all(["h2", "h3"]):
+        anterior = h.find_previous_sibling()
+        if h.name == "h2" and anterior is not None and anterior.name == "h1":
+            continue  # subtítulo logo abaixo do título principal
+        texto = h.get_text(" ", strip=True)
+        slug, n = _slug(texto), 2
+        while slug in usados:
+            slug, n = f"{_slug(texto)}-{n}", n + 1
+        usados.add(slug)
+        h["id"] = slug
+        titulos.append((h.name, texto, slug))
+
+    nav = sopa.new_tag("nav", id="indice")
+    rotulo = sopa.new_tag("strong")
+    rotulo.string = "Índice"
+    nav.append(rotulo)
+    lista = sopa.new_tag("ol")
+    nav.append(lista)
+    item_h2 = None
+    for nivel, texto, slug in titulos:
+        li = sopa.new_tag("li")
+        a = sopa.new_tag("a", href=f"#{slug}")
+        a.string = texto
+        li.append(a)
+        if nivel == "h3" and item_h2 is not None:
+            sub = item_h2.find("ol")
+            if sub is None:
+                sub = sopa.new_tag("ol")
+                item_h2.append(sub)
+            sub.append(li)
+        else:
+            lista.append(li)
+            item_h2 = li
+
+    estilo = sopa.new_tag("style")
+    estilo.string = CSS_INDICE
+    sopa.head.append(estilo)
+    corpo = sopa.body
+    corpo.insert(0, nav)
+    if links:
+        barra = sopa.new_tag("nav", id="barra-paginas")
+        for texto, href in links:
+            a = sopa.new_tag("a", href=href, **({"class": "atual"} if href == "./" else {}))
+            a.string = texto
+            barra.append(a)
+        corpo.insert(0, barra)
+    caminho_html.write_text(str(sopa), encoding="utf-8")
+    return [slug for _, _, slug in titulos]
+
+
+def publicar_relatorio(html_aberto=DIR_HTML_ABERTO / "index.html", destino=DIR_PAGES,
+                       titulo="Estudantes trabalhadores em Ciências Sociais (FFLCH-USP)",
+                       sentinelas=("Representatividade", "Respostas"), links=(), termos_extras=()):
+    """Acrescenta o índice, verifica dados pessoais no HTML aberto e grava em
+    `destino` apenas a versão cifrada (StatiCrypt, AES-256). O HTML aberto nunca é
+    copiado para `destino`. `sentinelas`: textos da página que não podem aparecer
+    no arquivo publicado (prova de que ele saiu cifrado)."""
     import os
     import shutil
     import subprocess
 
     html_aberto, destino = Path(html_aberto), Path(destino)
     senha = ler_senha_pages()
-    verificar_sem_dados_pessoais(html_aberto)
+    inserir_indice(html_aberto, links)
+    verificar_sem_dados_pessoais(html_aberto, termos_extras=termos_extras)
 
     npx = shutil.which("npx")
     if npx is None:
@@ -542,7 +648,7 @@ def publicar_relatorio(html_aberto=DIR_HTML_ABERTO / "index.html", destino=DIR_P
     destino.mkdir(exist_ok=True)
     subprocess.run(
         [npx, "--yes", STATICRYPT, str(html_aberto), "-d", str(destino), "--short", "--remember", "30",
-         "--template-title", "Estudantes trabalhadores em Ciências Sociais (FFLCH-USP)",
+         "--template-title", titulo,
          "--template-instructions", "Acesso restrito ao grupo de pesquisa. Digite a senha para ver o relatório.",
          "--template-button", "Entrar", "--template-placeholder", "Senha",
          "--template-error", "Senha incorreta", "--template-remember", "Lembrar neste navegador",
@@ -551,7 +657,7 @@ def publicar_relatorio(html_aberto=DIR_HTML_ABERTO / "index.html", destino=DIR_P
     )
 
     cifrado = (destino / html_aberto.name).read_text(encoding="utf-8")
-    if "Representatividade" in cifrado or "Respostas" in cifrado:
+    if any(t in cifrado for t in sentinelas):
         (destino / html_aberto.name).unlink()
         raise RuntimeError("Arquivo publicado contém texto do relatório sem cifrar; removido.")
     return destino / html_aberto.name
